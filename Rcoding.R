@@ -1,10 +1,12 @@
 # ==============================================================================
 # STS3409: Computational Statistics - Group Assignment 1
-# Member 1 (Zero-Config GitHub Version):
+# Member 1 (Zero-Config Local + GitHub Cloud Fallback Version):
 #   Part 1: Data Ingestion, Validation & Cleaning
 #   Part 2: Data Dictionary Generation
 #   Part 3: Temporal Dependence (ACF/Seasonality), i.i.d. Subsets & Distribution Justification
-# Input Files (in GitHub repo root): Air_Pres.csv, Air_Temp.csv, Wind_speed.csv
+#   PART 4: BUNDLE ALL OUTPUTS INTO A SINGLE ZIP FILE
+# Repository: https://github.com/Chang33456/STS3409
+# Input Files: Air_Pres.csv, Air_Temp.csv, Wind_speed.csv
 # ==============================================================================
 
 library(dplyr)
@@ -13,7 +15,7 @@ library(stringr)
 library(lubridate)
 
 # ------------------------------------------------------------------------------
-# 0. AUTO-DETECT PROJECT FOLDER (Teammates do NOT need to change any file path!)
+# 0. AUTO-DETECT PROJECT FOLDER & LOCAL/GITHUB CLOUD FALLBACK
 # ------------------------------------------------------------------------------
 get_project_dir <- function() {
   # 1. If running in RStudio, automatically locate the folder containing this R script
@@ -35,19 +37,25 @@ get_project_dir <- function() {
 
 project_dir <- get_project_dir()
 setwd(project_dir)
-cat("Working directory automatically set to:", project_dir, "\n\n")
+cat("Working directory set to:", project_dir, "\n\n")
 
-# Helper to find each CSV in the project root (or data/raw/ if moved later)
+# Locate CSV locally first; if missing, automatically fetch from GitHub repo
 locate_csv <- function(filename) {
   candidates <- c(
     file.path(project_dir, filename),
-    file.path(project_dir, "data", "raw", filename)
+    file.path(project_dir, "data", "raw", filename),
+    file.path(Sys.getenv("USERPROFILE"), "Downloads", filename),
+    file.path(path.expand("~"), "Downloads", filename)
   )
   found <- candidates[file.exists(candidates)]
-  if (length(found) == 0) {
-    stop("Cannot find '", filename, "'. Please ensure it is in the same folder as this R script.")
+  if (length(found) > 0) {
+    return(found[1])
   }
-  return(found[1])
+  
+  # Cloud fallback: read directly from your public GitHub repository
+  github_url <- paste0("https://raw.githubusercontent.com/Chang33456/STS3409/main/", filename)
+  message("Local '", filename, "' not found -> Reading directly from GitHub:\n  ", github_url)
+  return(github_url)
 }
 
 # Create clean output subfolders automatically
@@ -85,7 +93,7 @@ parse_giovanni_csv <- function(filepath, clean_col_name, fill_sentinel = -9999) 
     )
 }
 
-# Locate the 3 renamed CSV files automatically
+# Locate the 3 CSV files (local first, GitHub cloud fallback second)
 file_psurf <- locate_csv("Air_Pres.csv")
 file_tair  <- locate_csv("Air_Temp.csv")
 file_wind  <- locate_csv("Wind_speed.csv")
@@ -260,3 +268,25 @@ saveRDS(daily_thinned_10d, "data/processed/vietnam_climate_thinned_10d.rds")
 write_csv(dist_justification, "docs/distribution_justification.csv")
 
 cat("\nDone! All cleaned datasets and documentation saved inside:\n  ", project_dir, "\n")
+
+# ==============================================================================
+# PART 4: BUNDLE ALL OUTPUTS INTO A SINGLE ZIP FILE
+# ==============================================================================
+output_files <- c(
+  list.files("data/processed", full.names = TRUE),
+  list.files("docs", full.names = TRUE)
+)
+
+zip_filename <- "Member1_Vietnam_Climate_Outputs.zip"
+
+if (requireNamespace("zip", quietly = TRUE)) {
+  zip::zipr(zipfile = zip_filename, files = output_files)
+} else {
+  # Windows PowerShell fallback (works without Rtools)
+  system2("powershell", args = c(
+    "-Command",
+    sprintf("Compress-Archive -Path 'data/processed/*', 'docs/*' -DestinationPath '%s' -Force", zip_filename)
+  ))
+}
+
+cat("All outputs compiled into single ZIP file:", file.path(project_dir, zip_filename), "\n")
