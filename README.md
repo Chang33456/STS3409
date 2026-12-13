@@ -1,0 +1,4 @@
+For the Rcoding and csv file is the original coding and excel for the data cleaning.
+The zip file is the output from Rcoding and csv file.
+The data_clean.csv contains all daily observations (1950–2014)
+The data_extreme.csv extracts only 1 annual max/min per year
